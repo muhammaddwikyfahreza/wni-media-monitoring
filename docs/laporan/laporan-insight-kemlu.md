@@ -18,7 +18,7 @@
 - **Pembersihan:** dari [ISI: tab `log_kualitas`, baris pertama komentar → sebelum] komentar, tersisa [ISI: baris terakhir → sesudah] setelah membuang duplikat, komentar kosong atau emoji, komentar terlalu pendek, dan spam.
 - **Sentimen:** nada keseluruhan komentar (positif, negatif, netral), dilabeli model IndoBERT (`w11wo/indonesian-roberta-base-sentiment-classifier`). Model divalidasi dengan 200 komentar yang dilabeli manual. **Akurasi: [ISI: tab `kpi` → akurasi_indobert]%.** [ISI: satu kalimat tentang kesalahan model yang paling sering, dari confusion matrix. Misalnya sarkasme terbaca positif.]
 - **Topik:** 5 klaster berbasis kata kunci. Satu komentar bisa masuk lebih dari satu klaster.
-- **Keterbatasan:** komentar YouTube tidak mewakili seluruh publik. Teks penuh sebagian artikel tidak bisa diambil, sehingga framing artikel itu dinilai dari judulnya. Data X/TikTok tidak dicakup.
+- **Keterbatasan:** komentar YouTube tidak mewakili seluruh publik. Teks penuh hanya terambil untuk [ISI: tab `log_kualitas` → teks_tersedia, sesudah] dari [ISI: sebelum] artikel, sehingga framing artikel lainnya dinilai dari judulnya. Data X/TikTok tidak dicakup.
 
 ## 3. Temuan
 
