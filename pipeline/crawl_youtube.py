@@ -1,0 +1,120 @@
+"""Tahap 1a: mengambil komentar YouTube lewat YouTube Data API v3.
+
+Alur: cari video per kata kunci -> ambil jumlah tonton -> pilih video
+paling banyak ditonton -> ambil komentar utama tiap video.
+Nama dan id akun komentator sengaja TIDAK diambil (privasi).
+"""
+import json
+from pathlib import Path
+
+import pandas as pd
+from googleapiclient.errors import HttpError
+
+from pipeline import config
+
+# Biaya kuota per panggilan API (YouTube memberi 10.000 unit/hari gratis).
+COST_SEARCH = 100
+COST_LIST = 1
+
+
+def build_client(api_key: str):
+    """Membuat client YouTube. Dipisah supaya bisa diganti tiruan saat tes."""
+    from googleapiclient.discovery import build
+    return build("youtube", "v3", developerKey=api_key, cache_discovery=False)
+
+
+def search_videos(youtube, keywords: list[str], published_after: str,
+                  max_videos: int) -> pd.DataFrame:
+    """Cari video per kata kunci, buang duplikat, urutkan dari tonton terbanyak."""
+    found = {}
+    for q in keywords:
+        res = youtube.search().list(
+            q=q, part="snippet", type="video", maxResults=50,
+            publishedAfter=f"{published_after}T00:00:00Z",
+            relevanceLanguage="id", regionCode="ID",
+        ).execute()
+        for item in res.get("items", []):
+            vid = item["id"]["videoId"]
+            sn = item["snippet"]
+            found.setdefault(vid, {
+                "video_id": vid, "title": sn["title"],
+                "channel": sn["channelTitle"], "published_at": sn["publishedAt"],
+            })
+
+    ids = list(found)
+    # videos.list menerima maksimal 50 id per panggilan.
+    for i in range(0, len(ids), 50):
+        res = youtube.videos().list(part="statistics", id=",".join(ids[i:i + 50])).execute()
+        for item in res.get("items", []):
+            found[item["id"]]["view_count"] = int(item["statistics"].get("viewCount", 0))
+
+    cols = ["video_id", "title", "channel", "published_at", "view_count"]
+    df = pd.DataFrame(found.values(), columns=cols)
+    df["view_count"] = df["view_count"].fillna(0).astype(int)
+    return df.sort_values("view_count", ascending=False).head(max_videos).reset_index(drop=True)
+
+
+def _is_comments_disabled(err: HttpError) -> bool:
+    try:
+        reasons = [e.get("reason") for e in json.loads(err.content)["error"]["errors"]]
+    except (ValueError, KeyError, TypeError):
+        return False
+    return "commentsDisabled" in reasons
+
+
+def fetch_comments(youtube, video_id: str, max_comments: int) -> list[dict]:
+    """Ambil komentar utama satu video, halaman demi halaman, sampai max_comments.
+
+    Video yang komentarnya dimatikan menghasilkan list kosong, bukan error.
+    """
+    rows, token = [], None
+    while len(rows) < max_comments:
+        try:
+            res = youtube.commentThreads().list(
+                part="snippet", videoId=video_id, maxResults=100,
+                order="relevance", textFormat="plainText", pageToken=token,
+            ).execute()
+        except HttpError as err:
+            if _is_comments_disabled(err):
+                return []
+            raise  # error lain (mis. kuota habis) harus terlihat, jangan disembunyikan
+        for item in res.get("items", []):
+            sn = item["snippet"]["topLevelComment"]["snippet"]
+            rows.append({
+                "comment_id": item["id"], "video_id": video_id,
+                "text": sn["textOriginal"], "like_count": int(sn.get("likeCount", 0)),
+                "published_at": sn["publishedAt"],
+            })
+        token = res.get("nextPageToken")
+        if not token:
+            break
+    return rows[:max_comments]
+
+
+def main(api_key: str, out_csv: Path) -> dict:
+    """Jalankan crawling lengkap dan tulis CSV komentar + info videonya."""
+    yt = build_client(api_key)
+    videos = search_videos(yt, config.KEYWORDS, config.DATE_FROM, config.MAX_VIDEOS)
+    quota = COST_SEARCH * len(config.KEYWORDS) + COST_LIST * (-(-len(videos) // 50) or 1)
+
+    rows, skipped = [], []
+    for vid in videos["video_id"]:
+        got = fetch_comments(yt, vid, config.MAX_COMMENTS_PER_VIDEO)
+        quota += max(1, -(-len(got) // 100))
+        if not got:
+            skipped.append(vid)  # komentar dimatikan atau kosong
+        rows.extend(got)
+
+    cols = ["comment_id", "video_id", "text", "like_count", "published_at"]
+    comments = pd.DataFrame(rows, columns=cols).merge(
+        videos[["video_id", "title", "channel"]].rename(columns={"title": "video_title"}),
+        on="video_id", how="left",
+    )
+    comments = comments[["comment_id", "video_id", "video_title", "channel",
+                         "text", "like_count", "published_at"]]
+    out_csv = Path(out_csv)
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    comments.to_csv(out_csv, index=False)
+    videos.to_csv(out_csv.with_name("videos.csv"), index=False)
+    return {"videos": len(videos), "comments": len(comments),
+            "skipped_videos": skipped, "quota_used": quota}
