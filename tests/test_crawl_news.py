@@ -32,3 +32,21 @@ def test_fetch_failure_keeps_row(tmp_path, monkeypatch):
     assert summary == {"articles": 2, "with_text": 1,
                        "failed_urls": ["https://news.google.com/rss/articles/AAA"]}
     assert df.loc[df["url"].str.endswith("AAA"), "text"].isna().all()
+
+
+def test_title_suffix_with_odd_spacing():
+    xml = ('<?xml version="1.0"?><rss version="2.0"><channel><title>t</title><item>'
+           '<title>WNI Tergiur Gaji Rp100 Juta\u00a0- Koropak.co.id </title>'
+           '<link>https://news.google.com/rss/articles/X</link>'
+           '<pubDate>Tue, 22 Dec 2026 05:00:00 GMT</pubDate>'
+           '<source url="https://koropak.co.id">Koropak.co.id</source></item></channel></rss>')
+    assert cn.parse_rss(xml).loc[0, "title"] == "WNI Tergiur Gaji Rp100 Juta"
+
+
+def test_title_double_suffix():
+    xml = ('<?xml version="1.0"?><rss version="2.0"><channel><title>t</title><item>'
+           '<title>Judul A - Koropak.co.id - Koropak.co.id</title>'
+           '<link>https://news.google.com/rss/articles/Y</link>'
+           '<pubDate>Tue, 22 Dec 2026 05:00:00 GMT</pubDate>'
+           '<source url="https://koropak.co.id">Koropak.co.id</source></item></channel></rss>')
+    assert cn.parse_rss(xml).loc[0, "title"] == "Judul A"

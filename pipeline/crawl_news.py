@@ -35,8 +35,9 @@ def parse_rss(xml_text: str) -> pd.DataFrame:
     for e in feed.entries:
         media = e.get("source", {}).get("title", "")
         title = e.get("title", "")
-        if media and title.endswith(f" - {media}"):
-            title = title[: -len(f" - {media}")]
+        if media:
+            # Bisa muncul dua kali ("... - Media - Media") dan dengan spasi aneh.
+            title = re.sub(rf"(?:\s*[-\u2013|]\s*{re.escape(media)}\s*)+$", "", title)
         published = (time.strftime("%Y-%m-%d", e.published_parsed)
                      if e.get("published_parsed") else None)
         rows.append({"title": title.strip(), "media": media,

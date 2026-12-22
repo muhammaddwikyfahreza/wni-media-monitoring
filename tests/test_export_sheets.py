@@ -1,0 +1,66 @@
+import pandas as pd
+import pytest
+
+from pipeline import export_sheets as ex
+
+TABS = ["komentar", "artikel", "tren_harian", "sentimen_klaster",
+        "framing_media", "kpi", "log_kualitas"]
+
+
+def _data():
+    comments = pd.DataFrame({
+        "comment_id": ["1", "2", "3", "4"], "video_id": ["v"] * 4,
+        "video_title": ["judul"] * 4, "channel": ["ch"] * 4,
+        "text": ["a", "b", "c", "d"],
+        "text_norm": ["korban penipuan lowongan", "mantap bang", "kemlu lambat", "kasihan"],
+        "like_count": [5, 1, 2, 3], "sentimen": ["negatif", "positif", "negatif", "netral"],
+        "published_at": ["2026-12-01T10:00:00Z", "2026-12-01T11:00:00Z",
+                         "2026-12-02T09:00:00Z", "2026-12-02T10:00:00Z"],
+    })
+    articles = pd.DataFrame({
+        "title": ["t1"], "media": ["Kompas"], "published_at": ["2026-12-01"],
+        "url": ["u1"], "text": ["isi penuh"], "text_norm": ["lowongan palsu"],
+    })
+    ev = {"n_valid": 200, "n_invalid": 0, "accuracy": 0.7234, "confusion": None}
+    log = [{"data": "komentar", "aturan": "duplikat", "sebelum": 5, "sesudah": 4}]
+    return comments, articles, ev, log
+
+
+def test_tab_names_exact():
+    assert list(ex.build_tables(*_data())) == TABS
+
+
+def test_article_text_rejected():
+    tables = ex.build_tables(*_data())
+    assert "text" not in tables["artikel"].columns
+    tables["artikel"]["text"] = "bocor"
+    with pytest.raises(ValueError):
+        ex.assert_no_private(tables)
+
+
+def test_author_column_rejected():
+    tables = ex.build_tables(*_data())
+    tables["komentar"]["authorDisplayName"] = "x"
+    with pytest.raises(ValueError):
+        ex.assert_no_private(tables)
+
+
+def test_kpi_values():
+    kpi = ex.build_tables(*_data())["kpi"].iloc[0]
+    assert kpi["total_komentar"] == 4 and kpi["total_artikel"] == 1
+    assert kpi["persen_negatif"] == 50.0
+    assert kpi["akurasi_indobert"] == 72.3
+
+
+def test_daily_trend_fills_zero():
+    tren = ex.build_tables(*_data())["tren_harian"]
+    assert list(tren.columns) == ["tanggal", "n_komentar", "n_artikel"]
+    day2 = tren[tren.tanggal == "2026-12-02"].iloc[0]
+    assert day2["n_komentar"] == 2 and day2["n_artikel"] == 0
+
+
+def test_komentar_columns():
+    k = ex.build_tables(*_data())["komentar"]
+    assert list(k.columns) == ["comment_id", "video_title", "channel", "tanggal",
+                               "like_count", "sentimen", "klaster", "text"]
+    assert k.loc[0, "klaster"] == "penipuan_tppo, korban_keluarga"
