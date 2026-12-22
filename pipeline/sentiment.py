@@ -74,6 +74,22 @@ def evaluate(manual: pd.Series, predicted: pd.Series) -> dict:
     }
 
 
+def read_labels(path: Path) -> pd.DataFrame:
+    """Baca CSV label manual yang mungkin disimpan Excel (pemisah ';', encoding ANSI)."""
+    for enc in ("utf-8-sig", "cp1252"):
+        try:
+            df = pd.read_csv(path, sep=None, engine="python", encoding=enc,
+                             dtype={"comment_id": str})
+            break
+        except UnicodeDecodeError:
+            continue
+    missing = {"comment_id", "label_manual"} - set(df.columns)
+    if missing:
+        raise ValueError(f"Kolom wajib tidak ada di {path}: {sorted(missing)}. "
+                         "Unduh dari Google Sheets: File > Download > CSV.")
+    return df
+
+
 def main_sample(clean_csv: Path, out_csv: Path) -> None:
     out_csv = Path(out_csv)
     out_csv.parent.mkdir(parents=True, exist_ok=True)
@@ -85,7 +101,10 @@ def main_predict(clean_csv: Path, labeled_csv: Path, out_csv: Path) -> dict:
     df = pd.read_csv(clean_csv)
     df["sentimen"] = predict(df["text_norm"].astype(str).tolist())
     df.to_csv(out_csv, index=False)
-    labeled = pd.read_csv(labeled_csv, dtype={"comment_id": str})
+    labeled = read_labels(labeled_csv)
     merged = labeled.merge(df.astype({"comment_id": str})[["comment_id", "sentimen"]],
                            on="comment_id", how="inner")
-    return evaluate(merged["label_manual"], merged["sentimen"])
+    result = evaluate(merged["label_manual"], merged["sentimen"])
+    # Label yang komentarnya tidak ditemukan lagi (mis. data di-crawl ulang).
+    result["n_unmatched"] = len(labeled) - len(merged)
+    return result

@@ -54,9 +54,15 @@ def clean_comments(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
     return df, log
 
 
+def is_relevant(text: str) -> bool:
+    """Relevan = menyebut Rusia DAN sudut Indonesia (wni/indonesia/warga/tentara bayaran).
+    Berita perang umum ("Tentara Rusia rebut kota") tidak lolos."""
+    s = normalize_text(text)
+    return "rusia" in s and bool(re.search(r"\b(wni|indonesia|warga|tentara bayaran)\b", s))
+
+
 def _relevant(title: str, text) -> bool:
-    s = normalize_text(f"{title} {text if isinstance(text, str) else ''}")
-    return "rusia" in s and bool(re.search(r"\b(wni|indonesia|tentara)\b", s))
+    return is_relevant(f"{title} {text if isinstance(text, str) else ''}")
 
 
 def clean_articles(df: pd.DataFrame, keywords: list[str]) -> tuple[pd.DataFrame, list[dict]]:

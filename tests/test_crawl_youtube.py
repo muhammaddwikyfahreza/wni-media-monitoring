@@ -42,7 +42,7 @@ def _search(q, **kw):
     # video "a" muncul dari dua kata kunci
     ids = {"k1": ["a", "b"], "k2": ["a", "c"]}[q]
     return {"items": [{"id": {"videoId": i},
-                       "snippet": {"title": f"judul {i}", "channelTitle": f"ch {i}",
+                       "snippet": {"title": f"WNI tentara bayaran Rusia {i}", "channelTitle": f"ch {i}",
                                    "publishedAt": "2026-12-01T00:00:00Z"}} for i in ids]}
 
 
@@ -92,3 +92,15 @@ def test_comments_disabled_skipped(tmp_path, monkeypatch):
     summary = cy.main("dummy", tmp_path / "c.csv")
     assert sorted(summary["skipped_videos"]) == ["a", "b"]
     assert summary["comments"] == 0
+
+
+def test_irrelevant_videos_filtered_and_unescaped():
+    def search(q, **kw):
+        items = [("a", "WNI jadi tentara bayaran Rusia &quot;viral&quot;"),
+                 ("b", "Perang Rusia Ukraina hari ini")]
+        return {"items": [{"id": {"videoId": i}, "snippet": {"title": t, "channelTitle": "ch",
+                "publishedAt": "2026-12-01T00:00:00Z"}} for i, t in items]}
+    df = cy.search_videos(FakeYT(search=search, videos=_videos), ["k1"], "2026-11-01", 20)
+    assert list(df["video_id"]) == ["a"]
+    assert df.loc[0, "title"] == 'WNI jadi tentara bayaran Rusia "viral"'
+    assert df.attrs["dropped_irrelevant"] == 1

@@ -57,3 +57,35 @@ def test_long_text_truncated(monkeypatch):
     out = st.predict(["a " * 2000, "b"], "dummy-model", batch_size=8)
     assert out == ["negatif", "negatif"]
     assert seen["truncation"] is True and seen["max_length"] == 512
+
+
+def test_read_labels_semicolon_and_bom(tmp_path):
+    p = tmp_path / "l.csv"
+    p.write_bytes("\ufeffcomment_id;text;label_manual\n007;kasihan;Negatif\n".encode("utf-8"))
+    df = st.read_labels(p)
+    assert df.loc[0, "comment_id"] == "007" and df.loc[0, "label_manual"] == "Negatif"
+
+
+def test_read_labels_cp1252(tmp_path):
+    p = tmp_path / "l.csv"
+    p.write_bytes("comment_id,text,label_manual\n1,caf\xe9 rusia,netral\n".encode("cp1252"))
+    assert st.read_labels(p).loc[0, "label_manual"] == "netral"
+
+
+def test_read_labels_missing_column(tmp_path):
+    p = tmp_path / "l.csv"
+    p.write_text("id,text\n1,a\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="label_manual"):
+        st.read_labels(p)
+
+
+def test_main_predict_reports_unmatched(tmp_path, monkeypatch):
+    monkeypatch.setattr(st, "predict", lambda texts, *a, **k: ["negatif"] * len(texts))
+    clean_csv = tmp_path / "c.csv"
+    pd.DataFrame({"comment_id": ["a1", "a2"], "text": ["x", "y"],
+                  "text_norm": ["x", "y"]}).to_csv(clean_csv, index=False)
+    lab = tmp_path / "l.csv"
+    pd.DataFrame({"comment_id": ["a1", "zz"], "text": ["x", "q"],
+                  "label_manual": ["negatif", "positif"]}).to_csv(lab, index=False)
+    r = st.main_predict(clean_csv, lab, tmp_path / "o.csv")
+    assert r["n_valid"] == 1 and r["n_unmatched"] == 1

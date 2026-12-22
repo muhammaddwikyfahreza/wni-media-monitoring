@@ -4,6 +4,7 @@ Alur: cari video per kata kunci -> ambil jumlah tonton -> pilih video
 paling banyak ditonton -> ambil komentar utama tiap video.
 Nama dan id akun komentator sengaja TIDAK diambil (privasi).
 """
+import html
 import json
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import pandas as pd
 from googleapiclient.errors import HttpError
 
 from pipeline import config
+from pipeline.clean import is_relevant
 
 # Biaya kuota per panggilan API (YouTube memberi 10.000 unit/hari gratis).
 COST_SEARCH = 100
@@ -37,9 +39,15 @@ def search_videos(youtube, keywords: list[str], published_after: str,
             vid = item["id"]["videoId"]
             sn = item["snippet"]
             found.setdefault(vid, {
-                "video_id": vid, "title": sn["title"],
-                "channel": sn["channelTitle"], "published_at": sn["publishedAt"],
+                "video_id": vid, "title": html.unescape(sn["title"]),
+                "channel": html.unescape(sn["channelTitle"]), "published_at": sn["publishedAt"],
             })
+
+    # Video populer tapi tidak membahas isu (mis. berita perang umum) dibuang
+    # sebelum diurutkan, supaya tidak mendominasi komentar.
+    n_all = len(found)
+    found = {k: v for k, v in found.items() if is_relevant(v["title"])}
+    dropped = n_all - len(found)
 
     ids = list(found)
     # videos.list menerima maksimal 50 id per panggilan.
@@ -51,7 +59,9 @@ def search_videos(youtube, keywords: list[str], published_after: str,
     cols = ["video_id", "title", "channel", "published_at", "view_count"]
     df = pd.DataFrame(found.values(), columns=cols)
     df["view_count"] = df["view_count"].fillna(0).astype(int)
-    return df.sort_values("view_count", ascending=False).head(max_videos).reset_index(drop=True)
+    df = df.sort_values("view_count", ascending=False).head(max_videos).reset_index(drop=True)
+    df.attrs["dropped_irrelevant"] = dropped
+    return df
 
 
 def _is_comments_disabled(err: HttpError) -> bool:
@@ -116,5 +126,6 @@ def main(api_key: str, out_csv: Path) -> dict:
     out_csv.parent.mkdir(parents=True, exist_ok=True)
     comments.to_csv(out_csv, index=False)
     videos.to_csv(out_csv.with_name("videos.csv"), index=False)
-    return {"videos": len(videos), "comments": len(comments),
+    return {"videos": len(videos), "videos_tidak_relevan": videos.attrs.get("dropped_irrelevant", 0),
+            "comments": len(comments),
             "skipped_videos": skipped, "quota_used": quota}

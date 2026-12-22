@@ -46,3 +46,10 @@ def test_irrelevant_article_dropped():
 
 def test_normalize_text():
     assert clean.normalize_text("  Cek  https://x.co/a  ITU!! ") == "cek itu!!"
+
+
+def test_is_relevant_requires_indonesia_angle():
+    assert clean.is_relevant("Tangis Warga Tegal Dijebak Jadi Tentara Bayaran di Rusia")
+    assert clean.is_relevant("PENGAKUAN WNI YANG JADI TENTARA RUSIA")
+    assert not clean.is_relevant("Tentara Rusia rebut kota di Donetsk")
+    assert not clean.is_relevant("Admin judol WNI di Kamboja ditangkap")

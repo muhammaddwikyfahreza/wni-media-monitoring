@@ -14,6 +14,13 @@ CELLS = [
     ("md", "## 0. Siapkan kode dan library\n"
            "Mengambil kode dari GitHub lalu memasang library di `requirements.txt`."),
     ("code", f"!git clone {REPO_URL} repo\n%cd repo\n!pip install -q -r requirements.txt"),
+    ("md", "## 0b. Simpan data di Google Drive\n"
+           "Data Colab hilang kalau runtime mati (misalnya saat kamu melabeli manual berjam-jam). "
+           "Semua data disimpan di Drive supaya aman, dan crawling tidak perlu diulang."),
+    ("code", "from pathlib import Path\nfrom google.colab import drive\nfrom pipeline import config\n"
+             "drive.mount('/content/drive')\n"
+             "config.DATA_DIR = Path('/content/drive/MyDrive/wni-media-monitoring/data')\n"
+             "config.DATA_DIR.mkdir(parents=True, exist_ok=True)\nconfig.DATA_DIR"),
     ("md", "## 1. API key YouTube\n"
            "Simpan key di menu **Secrets** Colab (ikon kunci di kiri) dengan nama `YOUTUBE_API_KEY`. "
            "Key tidak pernah ditulis di notebook."),
@@ -21,7 +28,7 @@ CELLS = [
     ("md", "## 2. Crawling\n"
            "Komentar YouTube (tanpa nama akun) dan berita dari Google News RSS. "
            "Ringkasan menunjukkan jumlah data, video yang dilewati, dan kuota API yang terpakai."),
-    ("code", "from pipeline import config, crawl_youtube, crawl_news\n"
+    ("code", "from pipeline import crawl_youtube, crawl_news\n"
              "RAW = config.DATA_DIR / 'raw'\n"
              "print(crawl_youtube.main(YOUTUBE_API_KEY, RAW / 'comments.csv'))\n"
              "print(crawl_news.main(RAW / 'articles.csv', config.DATE_FROM))"),
@@ -38,17 +45,21 @@ CELLS = [
              "LABELS = config.DATA_DIR / 'labels'\n"
              "sentiment.main_sample(CLEAN / 'comments.csv', LABELS / 'sampel_manual.csv')"),
     ("md", "## ⏸ BERHENTI DI SINI\n"
-           "Unduh `data/labels/sampel_manual.csv`, isi kolom `label_manual` "
+           "File ada di Drive: `MyDrive/wni-media-monitoring/data/labels/sampel_manual.csv`. "
+           "Buka dengan Google Sheets (jangan Excel), isi kolom `label_manual` "
            "(`positif` / `negatif` / `netral`) mengikuti `docs/PEDOMAN_CODING.md`, "
-           "lalu unggah kembali ke folder yang sama dengan nama `sampel_manual_terisi.csv`. "
+           "lalu File > Download > CSV dan simpan ke folder yang sama dengan nama `sampel_manual_terisi.csv`. "
+           "Kalau runtime sempat mati, jalankan ulang sel 0 dan 0b saja, lalu lanjut ke sel 5. "
            "Jangan jalankan sel berikutnya sebelum selesai."),
     ("md", "## 5. IndoBERT dan akurasi\n"
            "Model memberi label ke semua komentar, lalu dibandingkan dengan label manualmu. "
            "Pakai GPU: menu Runtime → Change runtime type → T4 GPU."),
-    ("code", "ev = sentiment.main_predict(CLEAN / 'comments.csv',\n"
+    ("code", "import pandas as pd\nfrom pipeline import sentiment\n"
+             "CLEAN, LABELS = config.DATA_DIR / 'clean', config.DATA_DIR / 'labels'\n"
+             "ev = sentiment.main_predict(CLEAN / 'comments.csv',\n"
              "                           LABELS / 'sampel_manual_terisi.csv',\n"
              "                           CLEAN / 'comments_sentimen.csv')\n"
-             "print('valid:', ev['n_valid'], '| tidak valid:', ev['n_invalid'], '| akurasi:', round(ev['accuracy'] * 100, 1), '%')\n"
+             "print('valid:', ev['n_valid'], '| tidak valid:', ev['n_invalid'], '| tidak cocok:', ev['n_unmatched'], '| akurasi:', round(ev['accuracy'] * 100, 1), '%')\n"
              "ev['confusion']"),
     ("md", "## 6. Klaster dan ekspor ke Google Sheets\n"
            "Menyusun 7 tabel ringkasan, lalu menulisnya ke spreadsheet yang menjadi sumber dashboard Looker Studio."),
