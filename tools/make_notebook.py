@@ -5,7 +5,7 @@ Notebook ditulis lewat skrip supaya isinya mudah ditinjau di git.
 import json
 from pathlib import Path
 
-REPO_URL = "https://github.com/USERNAME/wni-media-monitoring.git"  # ganti setelah repo di-push
+REPO_URL = "https://github.com/muhammaddwikyfahreza/wni-media-monitoring.git"
 
 CELLS = [
     ("md", "# Media Monitoring: WNI Tentara Bayaran Rusia\n\n"
