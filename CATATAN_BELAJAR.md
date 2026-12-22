@@ -46,7 +46,7 @@ Artikel dibuang kalau tidak menyebut "rusia" dan salah satu dari wni/indonesia/t
 ### `pipeline/sentiment.py`
 - **Apa yang diukur:** nada keseluruhan komentar, bukan sikap terhadap pihak tertentu. Alasannya: model IndoBERT mengukur nada, jadi perbandingannya adil.
 - **Model:** `w11wo/indonesian-roberta-base-sentiment-classifier`, model RoBERTa bahasa Indonesia yang sudah dilatih untuk sentimen 3 kelas pada dataset SmSA (ulasan berbahasa Indonesia). Labelnya positive/neutral/negative, dan sudah dicek dari `config.json` model.
-- **Kenapa tidak percaya model begitu saja:** 200 komentar acak (seed 42, jadi bisa diulang) dilabeli manual mengikuti `docs/PEDOMAN_CODING.md`, lalu dibandingkan dengan label model.
+- **Kenapa tidak percaya model begitu saja:** 200 komentar acak (seed 42, jadi bisa diulang) dilabeli mengikuti `docs/PEDOMAN_CODING.md`, lalu dibandingkan dengan label model. Draf labelnya dibuat AI (Claude) di kolom `draf_ai` dan ditandai `ragu` kalau meragukan, lalu setiap baris ditinjau manual. Karena itu laporan menyebut "draf AI, ditinjau manual", bukan "label manual murni": draf bisa membuat peninjau ikut setuju (bias jangkar), jadi jumlah koreksi ikut dilaporkan.
 - **Akurasi** = persen label model yang sama dengan label manual.
 - **Confusion matrix** = tabel 3×3: baris = label manual, kolom = label model. Angka di luar diagonal menunjukkan jenis kesalahan, misalnya sarkasme yang dibaca positif.
 - Label manual yang kosong atau salah ketik tidak ikut dihitung, dan jumlahnya dilaporkan (`n_invalid`).

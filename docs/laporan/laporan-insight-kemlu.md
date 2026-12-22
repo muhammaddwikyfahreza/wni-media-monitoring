@@ -16,7 +16,7 @@
 
 - **Sumber:** komentar YouTube dari [ISI: jumlah video, tab `komentar`] video teratas, dan [ISI: tab `kpi` → total_artikel] artikel berita dari Google News.
 - **Pembersihan:** dari [ISI: tab `log_kualitas`, baris pertama komentar → sebelum] komentar, tersisa [ISI: baris terakhir → sesudah] setelah membuang duplikat, komentar kosong atau emoji, komentar terlalu pendek, dan spam.
-- **Sentimen:** nada keseluruhan komentar (positif, negatif, netral), dilabeli model IndoBERT (`w11wo/indonesian-roberta-base-sentiment-classifier`). Model divalidasi dengan 200 komentar yang dilabeli manual. **Akurasi: [ISI: tab `kpi` → akurasi_indobert]%.** [ISI: satu kalimat tentang kesalahan model yang paling sering, dari confusion matrix. Misalnya sarkasme terbaca positif.]
+- **Sentimen:** nada keseluruhan komentar (positif, negatif, netral), dilabeli model IndoBERT (`w11wo/indonesian-roberta-base-sentiment-classifier`). Model divalidasi dengan 200 komentar acak. Label pembandingnya dibuat dalam dua langkah: draf label dari AI (Claude), lalu setiap baris ditinjau dan dikoreksi manual mengikuti pedoman coding; [ISI: jumlah baris yang `label_manual`-nya berbeda dari `draf_ai`] dari 200 draf dikoreksi. **Akurasi: [ISI: tab `kpi` → akurasi_indobert]%.** [ISI: satu kalimat tentang kesalahan model yang paling sering, dari confusion matrix. Misalnya sarkasme terbaca positif.]
 - **Topik:** 5 klaster berbasis kata kunci. Satu komentar bisa masuk lebih dari satu klaster.
 - **Keterbatasan:** komentar YouTube tidak mewakili seluruh publik. Teks penuh hanya terambil untuk [ISI: tab `log_kualitas` → teks_tersedia, sesudah] dari [ISI: sebelum] artikel, sehingga framing artikel lainnya dinilai dari judulnya. Data X/TikTok tidak dicakup.
 
