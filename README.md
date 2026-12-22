@@ -1,0 +1,50 @@
+# Media Monitoring: WNI Tentara Bayaran Rusia
+
+Proyek portofolio media monitoring. Isinya: crawling komentar YouTube dan berita online tentang WNI yang direkrut menjadi tentara bayaran Rusia, verifikasi dan pembersihan data, sentimen dengan IndoBERT yang divalidasi label manual, pengelompokan topik, dashboard Looker Studio, dan laporan insight.
+
+- **Dashboard:** [LINK LOOKER STUDIO]
+- **Laporan:** `docs/laporan/laporan-insight-kemlu.pdf`
+
+## Alur
+
+```
+crawl_youtube.py ─┐
+                  ├─> clean.py ─> sentiment.py ─> cluster.py ─> export_sheets.py ─> Looker Studio
+crawl_news.py   ──┘              (+200 label manual)
+```
+
+| Tahap | File | Hasil |
+|---|---|---|
+| Crawling | `pipeline/crawl_youtube.py`, `pipeline/crawl_news.py` | `data/raw/comments.csv`, `articles.csv` |
+| Pembersihan | `pipeline/clean.py` | `data/clean/*.csv`, `log_pembersihan.csv` |
+| Sentimen | `pipeline/sentiment.py` | label per komentar, akurasi dan confusion matrix |
+| Topik | `pipeline/cluster.py` | 5 klaster, framing per media |
+| Ekspor | `pipeline/export_sheets.py` | 7 tab Google Sheets |
+
+Semua nilai yang bisa diatur (kata kunci, tanggal, batas, klaster) ada di `pipeline/config.py`.
+
+## Menjalankan
+
+1. Buat API key **YouTube Data API v3** di Google Cloud Console (gratis, kuota 10.000 unit per hari).
+2. Buka `run_all.ipynb` di Google Colab. Simpan key di menu Secrets dengan nama `YOUTUBE_API_KEY`.
+3. Jalankan sel berurutan. Notebook berhenti setelah membuat sampel. Isi label manual mengikuti `docs/PEDOMAN_CODING.md`, lalu lanjutkan.
+4. Buat dashboard mengikuti `docs/DASHBOARD.md`.
+
+Tes lokal:
+```
+pip install -r requirements.txt
+pytest
+```
+
+## Data dan privasi
+
+- Data mentah (`data/`) **tidak** disimpan di repo. Skrip bisa membuat ulang data, dan ini sesuai ketentuan API YouTube dan hak cipta berita.
+- Nama dan id akun komentator tidak diambil sama sekali.
+- Dashboard publik hanya menampilkan metadata artikel (judul, media, tanggal, URL), tanpa teks penuh.
+
+## Batasan
+
+- Komentar YouTube tidak mewakili seluruh publik Indonesia.
+- Link Google News berupa redirect, sehingga teks penuh sebagian besar artikel tidak terambil. Framing artikel seperti itu dinilai dari judulnya.
+- Klaster berbasis kata kunci: mudah dijelaskan, tapi bisa meleset untuk komentar yang memakai kata lain.
+- IndoBERT tidak dilatih ulang. Akurasinya dilaporkan apa adanya.
