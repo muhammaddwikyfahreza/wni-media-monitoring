@@ -1,0 +1,48 @@
+import pandas as pd
+
+from pipeline import clean
+
+
+def _comments(texts):
+    return pd.DataFrame({"comment_id": [str(i) for i in range(len(texts))], "text": texts})
+
+
+def test_spam_promo_removed():
+    assert clean.is_spam("slot gacor daftar sekarang wa 081234567890")
+    assert clean.is_spam("cek bio buat link")
+
+
+def test_slang_not_spam():
+    assert not clean.is_spam("Lebih gacor dari tni ini mah")
+
+
+def test_emoji_only_dropped():
+    df, _ = clean.clean_comments(_comments(["😹😹😹", "", "kasihan banget keluarganya"]))
+    assert list(df["text"]) == ["kasihan banget keluarganya"]
+
+
+def test_log_counts_consistent():
+    texts = ["kasihan banget keluarganya", "kasihan banget keluarganya", "ok",
+             "slot gacor daftar sekarang wa 081234567890", "pemerintah harus tegas soal ini"]
+    df, log = clean.clean_comments(_comments(texts))
+    assert [r["aturan"] for r in log] == ["duplikat", "kosong_emoji", "terlalu_pendek", "spam"]
+    for a, b in zip(log, log[1:]):
+        assert a["sesudah"] == b["sebelum"]
+    assert log[0]["sebelum"] == 5 and log[-1]["sesudah"] == len(df) == 2
+    assert "text_norm" in df.columns
+
+
+def test_irrelevant_article_dropped():
+    arts = pd.DataFrame({
+        "title": ["WNI jadi tentara bayaran Rusia", "Admin judol di Kamboja ditangkap",
+                  "WNI jadi tentara bayaran Rusia"],
+        "media": ["A", "B", "C"], "published_at": ["2026-12-01"] * 3,
+        "url": ["u1", "u2", "u3"], "text": [None, "teks", None],
+    })
+    df, log = clean.clean_articles(arts, ["wni tentara rusia"])
+    assert list(df["url"]) == ["u1"]
+    assert [r["aturan"] for r in log] == ["duplikat", "tidak_relevan"]
+
+
+def test_normalize_text():
+    assert clean.normalize_text("  Cek  https://x.co/a  ITU!! ") == "cek itu!!"
