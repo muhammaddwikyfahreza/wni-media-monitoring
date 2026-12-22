@@ -47,8 +47,9 @@ def map_model_label(raw: str) -> str:
 def _hf_pipeline(task: str, model: str):
     """Muat pipeline Hugging Face. Import di dalam fungsi: transformers berat dan
     hanya dibutuhkan saat prediksi (tes tidak perlu menginstalnya)."""
+    import torch
     from transformers import pipeline
-    return pipeline(task, model=model)
+    return pipeline(task, model=model, device=0 if torch.cuda.is_available() else -1)
 
 
 def predict(texts: list[str], model_name: str = MODEL_NAME, batch_size: int = 32) -> list[str]:

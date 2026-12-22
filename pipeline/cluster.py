@@ -36,5 +36,6 @@ def sentiment_by_cluster(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def article_framing(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.assign(media=df["media"].fillna("(tanpa media)"))
     return (explode_clusters(df).groupby(["media", "klaster"]).size()
             .reset_index(name="n"))

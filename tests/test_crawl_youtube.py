@@ -1,4 +1,6 @@
 import json
+import pandas as pd
+import pytest
 
 import httplib2
 from googleapiclient.errors import HttpError
@@ -86,11 +88,12 @@ def _disabled(**kw):
 
 def test_comments_disabled_skipped(tmp_path, monkeypatch):
     yt = FakeYT(search=_search, videos=_videos, comments=_disabled)
-    assert cy.fetch_comments(yt, "a", 10) == []
+    with pytest.raises(HttpError):
+        cy.fetch_comments(yt, "a", 10)
     monkeypatch.setattr(cy, "build_client", lambda key: yt)
     monkeypatch.setattr(cy.config, "KEYWORDS", ["k1"])
     summary = cy.main("dummy", tmp_path / "c.csv")
-    assert sorted(summary["skipped_videos"]) == ["a", "b"]
+    assert sorted(summary["skipped_videos"]) == ["a (commentsDisabled)", "b (commentsDisabled)"]
     assert summary["comments"] == 0
 
 
@@ -104,3 +107,36 @@ def test_irrelevant_videos_filtered_and_unescaped():
     assert list(df["video_id"]) == ["a"]
     assert df.loc[0, "title"] == 'WNI jadi tentara bayaran Rusia "viral"'
     assert df.attrs["dropped_irrelevant"] == 1
+
+
+def _http_error(status, reason):
+    resp = httplib2.Response({"status": status})
+    return HttpError(resp, json.dumps({"error": {"errors": [{"reason": reason}]}}).encode())
+
+
+def test_one_bad_video_does_not_stop_crawl(tmp_path, monkeypatch):  # M3, M11
+    def comments(videoId, pageToken=None, **kw):
+        if videoId == "b":
+            raise _http_error(404, "videoNotFound")
+        return {"items": [_thread(f"{videoId}1")]}
+    yt = FakeYT(search=_search, videos=_videos, comments=comments)
+    monkeypatch.setattr(cy, "build_client", lambda key: yt)
+    monkeypatch.setattr(cy.config, "KEYWORDS", ["k1"])
+    s = cy.main("dummy", tmp_path / "c.csv")
+    assert s["comments"] == 1
+    assert s["skipped_videos"] == ["b (videoNotFound)"]
+    assert s["quota_used"] == 100 + 1 + 2  # search + 1x videos.list + 1 halaman per video
+
+
+def test_quota_exceeded_writes_partial_then_raises(tmp_path, monkeypatch):  # M3
+    def comments(videoId, pageToken=None, **kw):
+        if videoId == "a":
+            raise _http_error(403, "quotaExceeded")
+        return {"items": [_thread(f"{videoId}1")]}
+    yt = FakeYT(search=_search, videos=_videos, comments=comments)
+    monkeypatch.setattr(cy, "build_client", lambda key: yt)
+    monkeypatch.setattr(cy.config, "KEYWORDS", ["k1"])
+    out = tmp_path / "c.csv"
+    with pytest.raises(HttpError):
+        cy.main("dummy", out)
+    assert out.exists() and len(pd.read_csv(out)) == 1  # video b (views terbanyak) sudah tersimpan

@@ -61,33 +61,29 @@ def search_videos(youtube, keywords: list[str], published_after: str,
     df["view_count"] = df["view_count"].fillna(0).astype(int)
     df = df.sort_values("view_count", ascending=False).head(max_videos).reset_index(drop=True)
     df.attrs["dropped_irrelevant"] = dropped
+    df.attrs["videos_list_calls"] = -(-len(ids) // 50) or 1
     return df
 
 
-def _is_comments_disabled(err: HttpError) -> bool:
+def _reason(err: HttpError) -> str:
+    """Alasan error dari respons API YouTube, mis. 'commentsDisabled', 'quotaExceeded'."""
     try:
-        reasons = [e.get("reason") for e in json.loads(err.content)["error"]["errors"]]
-    except (ValueError, KeyError, TypeError):
-        return False
-    return "commentsDisabled" in reasons
+        return json.loads(err.content)["error"]["errors"][0].get("reason", "unknown")
+    except (ValueError, KeyError, TypeError, IndexError):
+        return f"http{getattr(err.resp, 'status', '?')}"
 
 
 def fetch_comments(youtube, video_id: str, max_comments: int) -> list[dict]:
     """Ambil komentar utama satu video, halaman demi halaman, sampai max_comments.
 
-    Video yang komentarnya dimatikan menghasilkan list kosong, bukan error.
+    Error API (komentar dimatikan, video dihapus, kuota habis) diteruskan ke main().
     """
     rows, token = [], None
     while len(rows) < max_comments:
-        try:
-            res = youtube.commentThreads().list(
-                part="snippet", videoId=video_id, maxResults=100,
-                order="relevance", textFormat="plainText", pageToken=token,
-            ).execute()
-        except HttpError as err:
-            if _is_comments_disabled(err):
-                return []
-            raise  # error lain (mis. kuota habis) harus terlihat, jangan disembunyikan
+        res = youtube.commentThreads().list(
+            part="snippet", videoId=video_id, maxResults=100,
+            order="relevance", textFormat="plainText", pageToken=token,
+        ).execute()
         for item in res.get("items", []):
             sn = item["snippet"]["topLevelComment"]["snippet"]
             rows.append({
@@ -105,16 +101,32 @@ def main(api_key: str, out_csv: Path) -> dict:
     """Jalankan crawling lengkap dan tulis CSV komentar + info videonya."""
     yt = build_client(api_key)
     videos = search_videos(yt, config.KEYWORDS, config.DATE_FROM, config.MAX_VIDEOS)
-    quota = COST_SEARCH * len(config.KEYWORDS) + COST_LIST * (-(-len(videos) // 50) or 1)
+    quota = COST_SEARCH * len(config.KEYWORDS) + COST_LIST * videos.attrs.get("videos_list_calls", 1)
 
     rows, skipped = [], []
     for vid in videos["video_id"]:
-        got = fetch_comments(yt, vid, config.MAX_COMMENTS_PER_VIDEO)
+        try:
+            got = fetch_comments(yt, vid, config.MAX_COMMENTS_PER_VIDEO)
+        except HttpError as err:
+            quota += 1
+            reason = _reason(err)
+            if reason in ("quotaExceeded", "dailyLimitExceeded"):
+                _write(rows, videos, out_csv)  # simpan yang sudah terkumpul dulu
+                raise
+            skipped.append(f"{vid} ({reason})")  # mis. komentar dimatikan, video dihapus
+            continue
         quota += max(1, -(-len(got) // 100))
         if not got:
-            skipped.append(vid)  # komentar dimatikan atau kosong
+            skipped.append(f"{vid} (tanpa komentar)")
         rows.extend(got)
 
+    comments = _write(rows, videos, out_csv)
+    return {"videos": len(videos), "videos_tidak_relevan": videos.attrs.get("dropped_irrelevant", 0),
+            "comments": len(comments),
+            "skipped_videos": skipped, "quota_used": quota}
+
+
+def _write(rows: list[dict], videos: pd.DataFrame, out_csv: Path) -> pd.DataFrame:
     cols = ["comment_id", "video_id", "text", "like_count", "published_at"]
     comments = pd.DataFrame(rows, columns=cols).merge(
         videos[["video_id", "title", "channel"]].rename(columns={"title": "video_title"}),
@@ -126,6 +138,4 @@ def main(api_key: str, out_csv: Path) -> dict:
     out_csv.parent.mkdir(parents=True, exist_ok=True)
     comments.to_csv(out_csv, index=False)
     videos.to_csv(out_csv.with_name("videos.csv"), index=False)
-    return {"videos": len(videos), "videos_tidak_relevan": videos.attrs.get("dropped_irrelevant", 0),
-            "comments": len(comments),
-            "skipped_videos": skipped, "quota_used": quota}
+    return comments

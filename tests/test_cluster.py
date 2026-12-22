@@ -35,3 +35,10 @@ def test_sentiment_by_cluster():
     s = cluster.sentiment_by_cluster(df)
     assert list(s.columns) == ["klaster", "sentimen", "n"]
     assert set(s["klaster"]) == {"penipuan_tppo", "korban_keluarga", "lainnya"}
+
+
+def test_framing_keeps_missing_media():  # M7
+    arts = pd.DataFrame({"media": ["Kompas", None], "text_norm": ["lowongan palsu", "lowongan palsu"]})
+    f = cluster.article_framing(arts)
+    assert int(f["n"].sum()) == 2
+    assert "(tanpa media)" in set(f["media"])

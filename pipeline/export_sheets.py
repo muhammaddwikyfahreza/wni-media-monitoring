@@ -21,7 +21,8 @@ def build_tables(comments: pd.DataFrame, articles: pd.DataFrame,
     c = comments.copy()
     c["tanggal"] = c["published_at"].astype(str).str[:10]
     c["klaster"] = c["text_norm"].map(lambda t: ", ".join(cluster.assign_clusters(t)))
-    komentar = c[["comment_id", "video_title", "channel", "tanggal",
+    # comment_id tidak diekspor: bisa dipakai membuka komentar asli dan penulisnya.
+    komentar = c[["video_title", "channel", "tanggal",
                   "like_count", "sentimen", "klaster", "text"]]
 
     a = articles.copy()
@@ -63,15 +64,17 @@ def assert_no_private(tables: dict[str, pd.DataFrame]) -> None:
 def write_tables(tables: dict[str, pd.DataFrame], spreadsheet_name: str, gc) -> str:
     """Tulis tiap tabel ke satu worksheet (ditimpa setiap run). gc = client gspread."""
     assert_no_private(tables)
+    import gspread
     try:
         sh = gc.open(spreadsheet_name)
-    except Exception:  # gspread.SpreadsheetNotFound
+    except gspread.SpreadsheetNotFound:  # error lain (jaringan, izin) dibiarkan terlihat
         sh = gc.create(spreadsheet_name)
     existing = {ws.title: ws for ws in sh.worksheets()}
     for name in TAB_ORDER:
         df = tables[name].fillna("").astype(str)
         ws = existing.get(name) or sh.add_worksheet(name, rows=len(df) + 1, cols=len(df.columns))
         ws.clear()
+        ws.resize(len(df) + 1, len(df.columns))
         ws.update([df.columns.tolist()] + df.values.tolist())
     if "Sheet1" in existing:  # lembar kosong bawaan spreadsheet baru; 7 tab sudah ada
         sh.del_worksheet(existing["Sheet1"])

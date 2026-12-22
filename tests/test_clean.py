@@ -41,7 +41,7 @@ def test_irrelevant_article_dropped():
     })
     df, log = clean.clean_articles(arts, ["wni tentara rusia"])
     assert list(df["url"]) == ["u1"]
-    assert [r["aturan"] for r in log] == ["duplikat", "tidak_relevan"]
+    assert [r["aturan"] for r in log] == ["duplikat", "tidak_relevan", "teks_tersedia"]
 
 
 def test_normalize_text():
@@ -53,3 +53,22 @@ def test_is_relevant_requires_indonesia_angle():
     assert clean.is_relevant("PENGAKUAN WNI YANG JADI TENTARA RUSIA")
     assert not clean.is_relevant("Tentara Rusia rebut kota di Donetsk")
     assert not clean.is_relevant("Admin judol WNI di Kamboja ditangkap")
+
+
+def test_news_domain_citation_not_spam():  # M1
+    assert not clean.is_spam("baca di detik.com soal wni ini")
+    assert not clean.is_spam("kompas.com sudah memberitakan")
+    assert clean.is_spam("main di gacor88.vip sekarang")
+
+
+def test_emoji_not_counted_as_words():  # M4
+    df, _ = clean.clean_comments(_comments(["👍 👍 mantap", "kasihan banget keluarganya"]))
+    assert list(df["text"]) == ["kasihan banget keluarganya"]
+
+
+def test_article_text_coverage_logged():  # M2
+    arts = pd.DataFrame({"title": ["WNI jadi tentara bayaran Rusia", "Warga Tegal dijebak tentara bayaran Rusia"],
+                         "media": ["A", "B"], "published_at": ["2026-12-01"] * 2,
+                         "url": ["u1", "u2"], "text": [None, "isi berita"]})
+    _, log = clean.clean_articles(arts, [])
+    assert log[-1] == {"aturan": "teks_tersedia", "sebelum": 2, "sesudah": 1}

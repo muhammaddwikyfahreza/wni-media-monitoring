@@ -17,7 +17,8 @@ Satu tempat untuk semua angka dan kata kunci. Kalau ingin menambah kata kunci at
 - Memakai **YouTube Data API v3**, jalur resmi dan gratis. Scraping halaman tidak dipakai karena rapuh dan melanggar aturan.
 - Langkahnya: `search.list` per kata kunci (100 unit kuota), lalu `videos.list` untuk jumlah tonton (1 unit), pilih 20 video terbanyak, lalu `commentThreads.list` per video (1 unit per 100 komentar).
 - **Kuota:** 4 kata kunci × 100 + sekitar 20-80 = kurang dari 500 unit, jauh di bawah batas 10.000 per hari.
-- Video yang komentarnya dimatikan dilewati dan dicatat, bukan membuat program berhenti.
+- Video bermasalah (komentar dimatikan, video dihapus) dilewati dan dicatat beserta alasannya di `skipped_videos`, bukan membuat program berhenti. Kalau kuota habis, komentar yang sudah terkumpul disimpan dulu baru program berhenti.
+- Judul dan nama channel di-*unescape* (`&quot;` jadi `"`), dan video yang judulnya tidak membahas WNI/Indonesia + Rusia dibuang sebelum diurutkan.
 - **Privasi:** nama dan id akun tidak diambil sama sekali. Data yang tidak dibutuhkan lebih baik tidak dikumpulkan.
 
 ### `pipeline/crawl_news.py`
@@ -32,7 +33,11 @@ Empat aturan untuk komentar, dijalankan berurutan, dan masing-masing dicatat jum
 3. terlalu pendek (kurang dari 3 kata)
 4. spam
 
-**Kenapa "gacor" tidak dianggap spam?** Warganet memakainya dengan arti "hebat" ("lebih gacor dari tni"). Spam dikenali dari pola **promosi** (link, nomor WA, "cek bio"), bukan dari kata slang. Ada tes khusus untuk ini.
+**Kenapa "gacor" tidak dianggap spam?** Warganet memakainya dengan arti "hebat" ("lebih gacor dari tni"). Spam dikenali dari pola **promosi** (link, nomor WA, "cek bio"), bukan dari kata slang. Domain berita seperti `detik.com` juga tidak dianggap spam karena warganet sering mengutipnya. Ada tes khusus untuk ini.
+
+Komentar dihitung panjangnya dari kata berisi huruf/angka saja, jadi "👍 👍 mantap" tetap terhitung 1 kata dan dibuang.
+
+Log artikel juga mencatat `teks_tersedia`: berapa artikel yang teks penuhnya berhasil diambil. Angka ini dipakai di laporan untuk menjelaskan keterbatasan framing.
 
 Artikel dibuang kalau tidak menyebut "rusia" dan salah satu dari wni/indonesia/tentara.
 

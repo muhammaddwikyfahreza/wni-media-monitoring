@@ -12,11 +12,12 @@ import pandas as pd
 from pipeline import config
 
 URL_RE = re.compile(r"https?://\S+|www\.\S+")
+# Domain .com/.net TIDAK dianggap spam: warganet sering mengutip "detik.com" dll.
 # Spam = pola PROMOSI. Kata slang ("gacor", "slot") sendirian bukan spam,
 # karena warganet memakainya secara wajar ("lebih gacor dari tni").
 SPAM_RE = re.compile(
     r"https?://|www\.|wa\.me|\b(?:\+?62|0)8\d{8,}\b|daftar sekarang|link di bio|cek bio"
-    r"|\b\w+\.(?:com|net|xyz|vip|site|online)\b",
+    r"|\b\w+\.(?:xyz|vip|site|online|top|link|club|bet|win)\b",
     re.IGNORECASE,
 )
 MIN_WORDS = 3
@@ -49,7 +50,7 @@ def clean_comments(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
     log: list[dict] = []
     df = _step(df, log, "duplikat", ~df["text_norm"].duplicated())
     df = _step(df, log, "kosong_emoji", df["text_norm"].map(_has_words))
-    df = _step(df, log, "terlalu_pendek", df["text_norm"].str.split().str.len() >= MIN_WORDS)
+    df = _step(df, log, "terlalu_pendek", df["text_norm"].str.count(r"[a-z0-9]+") >= MIN_WORDS)
     df = _step(df, log, "spam", ~df["text"].map(is_spam))
     return df, log
 
@@ -73,6 +74,9 @@ def clean_articles(df: pd.DataFrame, keywords: list[str]) -> tuple[pd.DataFrame,
     df = _step(df, log, "duplikat", ~title_norm.duplicated())
     df = _step(df, log, "tidak_relevan",
                [_relevant(t, x) for t, x in zip(df["title"], df["text"])])
+    # Bukan aturan pembuangan: mencatat berapa artikel yang teks penuhnya terambil.
+    log.append({"aturan": "teks_tersedia", "sebelum": len(df),
+                "sesudah": int(df["text"].notna().sum())})
     df["text_norm"] = (df["title"].astype(str) + ". " + df["text"].fillna("").astype(str)).map(normalize_text)
     return df, log
 

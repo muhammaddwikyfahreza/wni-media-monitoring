@@ -13,7 +13,7 @@ CELLS = [
            "Jalankan sel satu per satu dari atas. Penjelasan setiap tahap ada di `CATATAN_BELAJAR.md`."),
     ("md", "## 0. Siapkan kode dan library\n"
            "Mengambil kode dari GitHub lalu memasang library di `requirements.txt`."),
-    ("code", f"!git clone {REPO_URL} repo\n%cd repo\n!pip install -q -r requirements.txt"),
+    ("code", f"![ -d /content/repo ] || git clone {REPO_URL} /content/repo\n%cd /content/repo\n!pip install -q -r requirements.txt"),
     ("md", "## 0b. Simpan data di Google Drive\n"
            "Data Colab hilang kalau runtime mati (misalnya saat kamu melabeli manual berjam-jam). "
            "Semua data disimpan di Drive supaya aman, dan crawling tidak perlu diulang."),
@@ -31,7 +31,9 @@ CELLS = [
     ("code", "from pipeline import crawl_youtube, crawl_news\n"
              "RAW = config.DATA_DIR / 'raw'\n"
              "print(crawl_youtube.main(YOUTUBE_API_KEY, RAW / 'comments.csv'))\n"
-             "print(crawl_news.main(RAW / 'articles.csv', config.DATE_FROM))"),
+             "news = crawl_news.main(RAW / 'articles.csv', config.DATE_FROM)\n"
+             "news['failed_urls'] = len(news['failed_urls'])  # jumlah saja, daftar URL-nya panjang\n"
+             "print(news)"),
     ("md", "## 3. Verifikasi dan pembersihan\n"
            "Membuang duplikat, komentar kosong/emoji, komentar terlalu pendek, spam, "
            "dan artikel yang tidak relevan. Setiap aturan dicatat di `log_pembersihan.csv`."),

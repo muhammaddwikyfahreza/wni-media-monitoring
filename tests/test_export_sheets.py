@@ -61,6 +61,72 @@ def test_daily_trend_fills_zero():
 
 def test_komentar_columns():
     k = ex.build_tables(*_data())["komentar"]
-    assert list(k.columns) == ["comment_id", "video_title", "channel", "tanggal",
+    assert list(k.columns) == ["video_title", "channel", "tanggal",
                                "like_count", "sentimen", "klaster", "text"]
     assert k.loc[0, "klaster"] == "penipuan_tppo, korban_keluarga"
+
+
+class _WS:
+    def __init__(self, title):
+        self.title, self.calls = title, []
+
+    def clear(self):
+        self.calls.append("clear")
+
+    def resize(self, rows, cols):
+        self.calls.append(("resize", rows, cols))
+
+    def update(self, values):
+        self.calls.append("update")
+
+
+class _SH:
+    url = "https://sheet"
+
+    def __init__(self):
+        self.ws = {"komentar": _WS("komentar")}
+
+    def worksheets(self):
+        return list(self.ws.values())
+
+    def add_worksheet(self, title, rows, cols):
+        self.ws[title] = _WS(title)
+        return self.ws[title]
+
+    def del_worksheet(self, ws):
+        pass
+
+
+class _GC:
+    def __init__(self, open_error=None):
+        self.open_error, self.created, self.sh = open_error, 0, _SH()
+
+    def open(self, name):
+        if self.open_error:
+            raise self.open_error
+        return self.sh
+
+    def create(self, name):
+        self.created += 1
+        return self.sh
+
+
+def test_open_error_does_not_create_duplicate():  # M9
+    gc = _GC(open_error=RuntimeError("network down"))
+    with pytest.raises(RuntimeError):
+        ex.write_tables(ex.build_tables(*_data()), "WNI", gc)
+    assert gc.created == 0
+
+
+def test_not_found_creates_and_existing_resized():  # M9, M10
+    import gspread
+    gc = _GC(open_error=gspread.SpreadsheetNotFound("x"))
+    ex.write_tables(ex.build_tables(*_data()), "WNI", gc)
+    assert gc.created == 1
+    gc2 = _GC()
+    ex.write_tables(ex.build_tables(*_data()), "WNI", gc2)
+    assert ("resize", 5, 7) in gc2.sh.ws["komentar"].calls
+
+
+def test_komentar_has_no_comment_id():  # M13
+    assert "comment_id" not in ex.build_tables(*_data())["komentar"].columns
