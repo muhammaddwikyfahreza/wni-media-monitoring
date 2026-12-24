@@ -36,6 +36,24 @@ pip install -r requirements.txt
 pytest
 ```
 
+## Tahap 2: pipeline harian (Airflow + MySQL)
+
+Bagian berita dijalankan otomatis tiap hari pukul 07.00 WIB oleh DAG Airflow `dags/wni_news_daily.py`, di Ubuntu WSL:
+
+```
+crawl -> clean -> cluster -> quality_check -> load (MySQL) -> log_run
+```
+
+- `quality_check` (`pipeline/quality.py`) menghentikan run kalau data rusak.
+- `load` (`pipeline/load_mysql.py`) memakai `INSERT IGNORE`, jadi run ulang tidak membuat duplikat.
+- `log_run` mencatat setiap run, termasuk yang gagal, ke tabel `pipeline_runs`.
+
+Run nyata 25 Des 2026:
+- Run pertama memuat 252 artikel (284 diambil, 252 lolos pembersihan).
+- Run ulang di hari yang sama hanya menambah 1 artikel baru.
+
+Panduan setup ada di `docs/AIRFLOW.md`.
+
 ## Data dan privasi
 
 - Data mentah (`data/`) **tidak** disimpan di repo. Skrip bisa membuat ulang data, dan ini sesuai ketentuan API YouTube dan hak cipta berita.

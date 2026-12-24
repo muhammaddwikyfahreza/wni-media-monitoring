@@ -107,4 +107,41 @@ Repo cukup berisi kode yang bisa membuat ulang data.
    Komentar YouTube tidak mewakili seluruh publik. Teks banyak artikel tidak terambil. Klaster kata kunci bisa meleset. Model tidak dilatih ulang.
 
 10. **Kalau diberi waktu lebih, apa yang akan ditambah?**
-    Data X, otomatisasi harian dengan Airflow (sedang dikerjakan sebagai tahap berikutnya), dan pelatihan ulang model dengan label manual yang lebih banyak.
+    Data X dan pelatihan ulang model dengan label manual yang lebih banyak. Otomatisasi harian sudah dibuat di Tahap 2 (Airflow + MySQL, lihat bagian di bawah).
+
+## Tahap 2: Airflow
+
+Pipeline berita dibungkus DAG Airflow `wni_news_daily` yang jalan tiap hari pukul 07.00 WIB di Ubuntu WSL. Hasilnya dimuat ke MySQL. Panduan lengkap ada di `docs/AIRFLOW.md`.
+
+1. **Apa itu DAG?**
+   Directed Acyclic Graph: daftar task dengan urutan ketergantungan, tanpa putaran balik. Di sini: `crawl -> clean -> cluster -> quality_check -> load -> log_run`.
+
+2. **Apa beda task dan operator? Kenapa pakai `@task`?**
+   Operator adalah templat (misalnya BashOperator), dan task adalah satu langkah di DAG. `@task` (TaskFlow API) mengubah fungsi Python biasa menjadi task. Cocok di sini karena fungsi di `pipeline/` sudah ada dan sudah dites.
+
+3. **Apa tugas scheduler?**
+   Membuat run sesuai jadwal (`0 7 * * *`, zona Asia/Jakarta) dan menjalankan task yang semua syaratnya sudah terpenuhi. `catchup=False`: tanggal yang terlewat tidak dijalankan ulang. RSS hanya memberi berita terbaru, jadi run untuk tanggal lama tidak ada gunanya.
+
+4. **Retry atau langsung gagal?**
+   `retries=2` dengan jeda 5 menit untuk gangguan sementara, misalnya jaringan putus atau MySQL sempat mati. Data rusak (url kosong, tanggal di luar rentang) tidak membaik kalau diulang, jadi `quality_check` memakai `AirflowFailException` untuk gagal langsung tanpa retry.
+
+5. **Kenapa `log_run` memakai `trigger_rule="all_done"`?**
+   Supaya tetap jalan walaupun task sebelumnya gagal. Run yang gagal ikut tercatat di `pipeline_runs` dengan status `failed`. Inilah bagian monitoring-nya: riwayat semua run bisa dicek dengan satu query.
+
+6. **Kenapa data antar-task lewat file, bukan XCom?**
+   XCom disimpan di database metadata Airflow dan dimaksudkan untuk data kecil. DataFrame ratusan artikel ditulis ke CSV per run (`data/airflow/<run_id>/`), dan XCom hanya membawa angka seperti jumlah artikel dan lokasi folder.
+
+7. **Bagaimana kalau DAG dijalankan dua kali?**
+   Tidak ada duplikat (idempoten). Kunci tabel adalah hash URL, dan load memakai `INSERT IGNORE`, jadi URL yang sudah ada dilewati. Terbukti di run nyata: run ulang hanya menambah 1 artikel, yaitu berita yang baru muncul.
+
+8. **Kenapa kuncinya hash URL, bukan URL langsung?**
+   Run pertama gagal dengan `1071 Specified key was too long`. URL Google News bisa lebih dari 680 karakter, sedangkan kunci MySQL utf8mb4 dibatasi 3072 byte. Kolom `url_hash CHAR(64)` dihitung otomatis oleh MySQL dengan `SHA2(url, 256)`.
+
+9. **Di mana password MySQL disimpan?**
+   Di Airflow Connection `mysql_wni`, bukan di kode atau git. DAG membacanya dengan `Connection.get("mysql_wni")`. User `wni_etl` hanya punya hak ke database `wni_monitoring`.
+
+10. **Kenapa tidak pakai Docker?**
+    Airflow dijalankan langsung di Ubuntu WSL lewat virtualenv. Docker menambah satu lapisan (5–6 container) yang tidak dibutuhkan untuk satu DAG kecil di laptop. Konsep Airflow-nya tetap sama.
+
+11. **Kenapa tanggal run diambil dari jam, bukan `ds`?**
+    Di Airflow 3, run yang di-trigger manual bisa tidak punya tanggal logis. Tanggal run diambil dari jam Asia/Jakarta saat `crawl` jalan, dan tes memastikan DAG tidak memakai `ds`.
