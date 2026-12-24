@@ -21,6 +21,8 @@ SPAM_RE = re.compile(
     re.IGNORECASE,
 )
 MIN_WORDS = 3
+# shortcut: daftar warga negara lain yang muncul di data, tambah kalau crawling baru menemukan yang lain.
+FOREIGN_RE = re.compile(r"\b(filipina|nepal|india|kuba|kenya|sri lanka|malaysia|thailand)\b")
 
 
 def normalize_text(s: str) -> str:
@@ -48,6 +50,8 @@ def clean_comments(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
     df["text"] = df["text"].fillna("").astype(str)
     df["text_norm"] = df["text"].map(normalize_text)
     log: list[dict] = []
+    # Komentar dari video yang judulnya tidak membahas WNI (mis. warga Filipina) dibuang.
+    df = _step(df, log, "video_tidak_relevan", df["video_title"].map(is_relevant))
     df = _step(df, log, "duplikat", ~df["text_norm"].duplicated())
     df = _step(df, log, "kosong_emoji", df["text_norm"].map(_has_words))
     df = _step(df, log, "terlalu_pendek", df["text_norm"].str.count(r"[a-z0-9]+") >= MIN_WORDS)
@@ -57,8 +61,11 @@ def clean_comments(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
 
 def is_relevant(text: str) -> bool:
     """Relevan = menyebut Rusia DAN sudut Indonesia (wni/indonesia/warga/tentara bayaran).
-    Berita perang umum ("Tentara Rusia rebut kota") tidak lolos."""
+    Berita perang umum ("Tentara Rusia rebut kota") tidak lolos, begitu juga
+    "warga Filipina" tanpa menyebut WNI/Indonesia."""
     s = normalize_text(text)
+    if FOREIGN_RE.search(s) and not re.search(r"\b(wni|indonesia)\b", s):
+        return False
     return "rusia" in s and bool(re.search(r"\b(wni|indonesia|warga|tentara bayaran)\b", s))
 
 

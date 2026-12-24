@@ -35,10 +35,10 @@ CELLS = [
              "news['failed_urls'] = len(news['failed_urls'])  # jumlah saja, daftar URL-nya panjang\n"
              "print(news)"),
     ("md", "## 3. Verifikasi dan pembersihan\n"
-           "Membuang duplikat, komentar kosong/emoji, komentar terlalu pendek, spam, "
+           "Membuang komentar dari video yang tidak membahas WNI, duplikat, komentar kosong/emoji, komentar terlalu pendek, spam, "
            "dan artikel yang tidak relevan. Setiap aturan dicatat di `log_pembersihan.csv`."),
     ("code", "import pandas as pd\nfrom pipeline import clean\n"
-             "CLEAN = config.DATA_DIR / 'clean'\n"
+             "RAW, CLEAN = config.DATA_DIR / 'raw', config.DATA_DIR / 'clean'\n"
              "clean.main(RAW, CLEAN)\n"
              "pd.read_csv(CLEAN / 'log_pembersihan.csv')"),
     ("md", "## 4. Sampel untuk label manual\n"

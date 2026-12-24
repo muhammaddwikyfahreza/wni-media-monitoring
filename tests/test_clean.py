@@ -3,8 +3,9 @@ import pandas as pd
 from pipeline import clean
 
 
-def _comments(texts):
-    return pd.DataFrame({"comment_id": [str(i) for i in range(len(texts))], "text": texts})
+def _comments(texts, titles=None):
+    return pd.DataFrame({"comment_id": [str(i) for i in range(len(texts))], "text": texts,
+                         "video_title": titles or ["WNI jadi tentara bayaran Rusia"] * len(texts)})
 
 
 def test_spam_promo_removed():
@@ -25,7 +26,8 @@ def test_log_counts_consistent():
     texts = ["kasihan banget keluarganya", "kasihan banget keluarganya", "ok",
              "slot gacor daftar sekarang wa 081234567890", "pemerintah harus tegas soal ini"]
     df, log = clean.clean_comments(_comments(texts))
-    assert [r["aturan"] for r in log] == ["duplikat", "kosong_emoji", "terlalu_pendek", "spam"]
+    assert [r["aturan"] for r in log] == ["video_tidak_relevan", "duplikat", "kosong_emoji",
+                                            "terlalu_pendek", "spam"]
     for a, b in zip(log, log[1:]):
         assert a["sesudah"] == b["sebelum"]
     assert log[0]["sebelum"] == 5 and log[-1]["sesudah"] == len(df) == 2
@@ -72,3 +74,17 @@ def test_article_text_coverage_logged():  # M2
                          "url": ["u1", "u2"], "text": [None, "isi berita"]})
     _, log = clean.clean_articles(arts, [])
     assert log[-1] == {"aturan": "teks_tersedia", "sebelum": 2, "sesudah": 1}
+
+
+def test_foreign_nationals_not_relevant():
+    assert not clean.is_relevant(
+        "Keluarga meminta pemulangan warga Filipina yang meninggal dalam perang Rusia-Ukraina | ANC")
+    assert clean.is_relevant("WNI dan warga Filipina direkrut tentara Rusia")
+
+
+def test_comments_from_irrelevant_video_dropped():
+    df, log = clean.clean_comments(_comments(
+        ["kasihan banget keluarganya", "semoga cepat pulang ke rumah"],
+        ["WNI jadi tentara bayaran Rusia", "Keluarga warga Filipina tewas di perang Rusia"]))
+    assert list(df["text"]) == ["kasihan banget keluarganya"]
+    assert log[0] == {"aturan": "video_tidak_relevan", "sebelum": 2, "sesudah": 1}
