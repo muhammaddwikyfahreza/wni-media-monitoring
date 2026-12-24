@@ -88,6 +88,15 @@ def test_schema_utf8mb4():
     assert len(SCHEMA_SQL) == 3 and all("utf8mb4" in s for s in SCHEMA_SQL)
 
 
+def test_kunci_pakai_hash_url_bukan_url_mentah():
+    # URL Google News bisa >680 karakter; utf8mb4 x 768 + klaster melebihi batas kunci 3072 byte.
+    arts_sql, cl_sql, _ = SCHEMA_SQL
+    assert "url_hash CHAR(64) AS (SHA2(url, 256)) STORED" in arts_sql
+    assert "PRIMARY KEY (url_hash)" in arts_sql
+    assert "PRIMARY KEY (url_hash, klaster)" in cl_sql
+    assert "url VARCHAR(2048) NOT NULL" in arts_sql and "url VARCHAR(2048) NOT NULL" in cl_sql
+
+
 def test_ensure_schema_jalankan_semua():
     conn = FakeConn()
     ensure_schema(conn)

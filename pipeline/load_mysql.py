@@ -8,18 +8,23 @@ import pandas as pd
 _TABLE_OPTS = "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
 
 SCHEMA_SQL = [
+    # Kunci memakai hash URL: URL Google News bisa >680 karakter, terlalu panjang
+    # untuk kunci utf8mb4 (batas 3072 byte).
     f"""CREATE TABLE IF NOT EXISTS articles (
-        url VARCHAR(768) PRIMARY KEY,
+        url VARCHAR(2048) NOT NULL,
+        url_hash CHAR(64) AS (SHA2(url, 256)) STORED,
         title TEXT,
         media VARCHAR(255),
         published_at DATE,
         text MEDIUMTEXT NULL,
-        first_seen DATE
+        first_seen DATE,
+        PRIMARY KEY (url_hash)
     ) {_TABLE_OPTS}""",
     f"""CREATE TABLE IF NOT EXISTS article_clusters (
-        url VARCHAR(768),
+        url VARCHAR(2048) NOT NULL,
+        url_hash CHAR(64) AS (SHA2(url, 256)) STORED,
         klaster VARCHAR(64),
-        PRIMARY KEY (url, klaster)
+        PRIMARY KEY (url_hash, klaster)
     ) {_TABLE_OPTS}""",
     f"""CREATE TABLE IF NOT EXISTS pipeline_runs (
         run_id VARCHAR(250) PRIMARY KEY,
