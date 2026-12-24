@@ -2,7 +2,7 @@
 
 Proyek portofolio media monitoring. Isinya: crawling komentar YouTube dan berita online tentang WNI yang direkrut menjadi tentara bayaran Rusia, verifikasi dan pembersihan data, sentimen dengan IndoBERT yang divalidasi label manual, pengelompokan topik, dashboard Looker Studio, dan laporan insight.
 
-- **Dashboard:** [LINK LOOKER STUDIO]
+- **Dashboard:** [Looker Studio](https://lookerstudio.google.com/reporting/16fef843-25e6-4612-853b-56d0984d8655)
 - **Laporan:** `docs/laporan/laporan-insight-kemlu.pdf`
 
 ## Alur
