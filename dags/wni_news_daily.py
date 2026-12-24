@@ -49,6 +49,8 @@ def wni_news_daily():
     def clean(info: dict) -> int:
         folder = Path(info["folder"])
         df, _ = clean_mod.clean_articles(pd.read_csv(folder / "raw.csv"), config.KEYWORDS)
+        # Satu link bisa muncul dengan dua varian judul; tanpa ini quality_check gagal tiap hari.
+        df = df.drop_duplicates("url")
         df.to_csv(folder / "clean.csv", index=False)
         return len(df)
 
@@ -60,10 +62,11 @@ def wni_news_daily():
         return len(out)
 
     @task
-    def quality_check(info: dict) -> list[str]:
+    def quality_check(info: dict, ti=None) -> list[str]:
         df = pd.read_csv(Path(info["folder"]) / "clean.csv")
         errors, warnings = quality.check_articles(df, info["run_date"], config.DATE_FROM)
         if errors:
+            ti.xcom_push("errors", "; ".join(errors))  # dicatat log_run ke pipeline_runs
             # Data rusak tidak membaik dengan retry: gagalkan langsung.
             raise AirflowFailException("; ".join(errors))
         return warnings
@@ -84,6 +87,7 @@ def wni_news_daily():
         info = ti.xcom_pull(task_ids="crawl") or {}
         inserted = ti.xcom_pull(task_ids="load")
         warnings = ti.xcom_pull(task_ids="quality_check")
+        errors = ti.xcom_pull(task_ids="quality_check", key="errors")
         conn = _connect()
         try:
             load_mysql.log_run(conn, {
@@ -92,7 +96,8 @@ def wni_news_daily():
                 "crawled": info.get("crawled"),
                 "after_clean": ti.xcom_pull(task_ids="clean"),
                 "inserted": inserted,
-                "errors": None if inserted is not None else "lihat log task yang gagal di Airflow",
+                "errors": errors or (None if inserted is not None
+                                     else "lihat log task yang gagal di Airflow"),
                 "warnings": "; ".join(warnings) if warnings else None,
                 "status": "success" if inserted is not None else "failed",
             })

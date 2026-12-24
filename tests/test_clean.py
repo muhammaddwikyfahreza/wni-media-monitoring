@@ -88,3 +88,10 @@ def test_comments_from_irrelevant_video_dropped():
         ["WNI jadi tentara bayaran Rusia", "Keluarga warga Filipina tewas di perang Rusia"]))
     assert list(df["text"]) == ["kasihan banget keluarganya"]
     assert log[0] == {"aturan": "video_tidak_relevan", "sebelum": 2, "sesudah": 1}
+
+
+def test_clean_articles_kosong_tidak_crash():  # review Tahap 2: RSS kosong
+    empty = pd.DataFrame(columns=["title", "media", "published_at", "url", "text"])
+    out, _ = clean.clean_articles(empty, [])
+    assert out.empty and "text_norm" in out.columns
+

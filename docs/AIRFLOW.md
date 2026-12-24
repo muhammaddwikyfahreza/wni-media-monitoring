@@ -59,8 +59,9 @@ airflow dags unpause wni_news_daily   # DAG baru selalu dalam keadaan pause
 **4. Database MySQL.** User `wni_etl` hanya punya hak ke database `wni_monitoring`:
 
 ```bash
+read -s -p "Password MySQL baru: " P; echo   # tidak tampil di layar dan tidak masuk ~/.bash_history
 sudo service mysql start
-sudo mysql -e "CREATE DATABASE IF NOT EXISTS wni_monitoring CHARACTER SET utf8mb4; CREATE USER IF NOT EXISTS 'wni_etl'@'localhost' IDENTIFIED BY '<password>'; GRANT ALL ON wni_monitoring.* TO 'wni_etl'@'localhost';"
+sudo mysql -e "CREATE DATABASE IF NOT EXISTS wni_monitoring CHARACTER SET utf8mb4; CREATE USER IF NOT EXISTS 'wni_etl'@'localhost' IDENTIFIED BY '$P'; GRANT ALL ON wni_monitoring.* TO 'wni_etl'@'localhost';"
 ```
 
 Tabel dibuat otomatis oleh task `load` (`CREATE TABLE IF NOT EXISTS`).
@@ -68,8 +69,11 @@ Tabel dibuat otomatis oleh task `load` (`CREATE TABLE IF NOT EXISTS`).
 **5. Airflow Connection.** Password disimpan di Airflow, bukan di kode atau git:
 
 ```bash
-airflow connections add mysql_wni --conn-type mysql --conn-host localhost --conn-login wni_etl --conn-password '<password>' --conn-schema wni_monitoring --conn-port 3306
+airflow connections add mysql_wni --conn-type mysql --conn-host localhost --conn-login wni_etl --conn-password "$P" --conn-schema wni_monitoring --conn-port 3306
+unset P
 ```
+
+Jalankan langkah 4 dan 5 di terminal yang sama, supaya `$P` masih ada.
 
 ## Menjalankan
 
@@ -81,7 +85,7 @@ airflow standalone
 - UI ada di http://localhost:8080. Login `admin`; passwordnya ada di `~/airflow/simple_auth_manager_passwords.json.generated`.
 - Jadwal hanya jalan selama terminal ini terbuka, laptop menyala, dan WSL tidak dimatikan.
 - Untuk menjalankan manual tanpa menunggu jadwal: `airflow dags trigger wni_news_daily`, atau tombol Trigger di UI.
-- Satu run makan waktu sekitar 5 menit, sebagian besar untuk mencoba mengambil teks artikel.
+- Satu run makan waktu beberapa menit, sebagian besar untuk mencoba mengambil teks artikel (yang hampir selalu gagal, lihat di bawah).
 
 ## Cek hasil
 
@@ -112,6 +116,13 @@ Kedua run mencatat peringatan `252 dari 252 artikel tanpa teks`. Ini keterbatasa
 - **`airflow dags list` kosong.** Jalankan `airflow dags reserialize`, lalu cek `airflow dags list-import-errors`.
 - **Kode di `pipeline/` diubah.** Task berikutnya, termasuk retry, langsung memakai kode baru, karena Airflow membaca repo di `/mnt/c` saat task jalan.
 - **Folder `/mnt/c` lambat dibaca.** DAG-nya kecil, jadi ini masih wajar. Kalau parsing terasa lambat, salin folder `dags/` ke `~/airflow/dags`.
+
+- **Skema tabel diubah.** `CREATE TABLE IF NOT EXISTS` tidak mengubah tabel yang sudah ada. Pada database uji, hapus tabelnya (`DROP TABLE article_clusters, pipeline_runs, articles`) lalu jalankan DAG lagi.
+
+## Status verifikasi
+
+- Sudah terbukti di run nyata: run manual sukses, dan run ulang tidak membuat duplikat.
+- Belum diamati: run terjadwal pukul 07.00, dan run yang gagal karena MySQL mati. Perilaku saat gagal baru dibuktikan lewat tes (`tests/test_dag.py`).
 
 ## Tes
 

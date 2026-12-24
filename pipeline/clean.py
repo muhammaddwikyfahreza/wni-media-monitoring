@@ -40,7 +40,8 @@ def _has_words(s: str) -> bool:
 
 def _step(df, log, name, keep):
     before = len(df)
-    df = df[keep].reset_index(drop=True)
+    # Series boolean, bukan list: df[[]] pada tabel kosong memilih nol kolom.
+    df = df[pd.Series(keep, index=df.index, dtype=bool)].reset_index(drop=True)
     log.append({"aturan": name, "sebelum": before, "sesudah": len(df)})
     return df
 
