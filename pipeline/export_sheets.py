@@ -4,6 +4,8 @@ Sheets ini menjadi sumber data dashboard Looker Studio yang dibuka publik,
 jadi sebelum menulis selalu dicek: tidak ada kolom akun komentator
 dan tidak ada teks artikel penuh.
 """
+import json
+
 import pandas as pd
 
 from pipeline import cluster
@@ -71,11 +73,14 @@ def write_tables(tables: dict[str, pd.DataFrame], spreadsheet_name: str, gc) -> 
         sh = gc.create(spreadsheet_name)
     existing = {ws.title: ws for ws in sh.worksheets()}
     for name in TAB_ORDER:
-        df = tables[name].fillna("").astype(str)
+        df = tables[name]
+        # Lewat JSON supaya angka tetap int/float Python (bukan teks, bukan numpy) dan NaN jadi null.
+        # Ditulis RAW: teks komentar yang diawali "=" tidak dijalankan sebagai formula.
+        rows = [["" if v is None else v for v in r] for r in json.loads(df.to_json(orient="values"))]
         ws = existing.get(name) or sh.add_worksheet(name, rows=len(df) + 1, cols=len(df.columns))
         ws.clear()
         ws.resize(len(df) + 1, len(df.columns))
-        ws.update([df.columns.tolist()] + df.values.tolist())
+        ws.update([[str(c) for c in df.columns]] + rows)
     if "Sheet1" in existing:  # lembar kosong bawaan spreadsheet baru; 7 tab sudah ada
         sh.del_worksheet(existing["Sheet1"])
     return sh.url

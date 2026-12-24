@@ -78,6 +78,7 @@ class _WS:
 
     def update(self, values):
         self.calls.append("update")
+        self.values = values
 
 
 class _SH:
@@ -130,3 +131,16 @@ def test_not_found_creates_and_existing_resized():  # M9, M10
 
 def test_komentar_has_no_comment_id():  # M13
     assert "comment_id" not in ex.build_tables(*_data())["komentar"].columns
+
+
+def test_numbers_written_as_numbers():
+    """Angka harus terkirim sebagai angka, bukan teks, supaya Looker Studio
+    membacanya sebagai Number. NaN jadi sel kosong. JSON-serializable."""
+    import json
+    gc = _GC()
+    ex.write_tables(ex.build_tables(*_data()), "WNI", gc)
+    kpi = gc.sh.ws["kpi"].values
+    assert all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in kpi[1])
+    for ws in gc.sh.ws.values():
+        json.dumps(ws.values)
+        assert all(v is not None for row in ws.values for v in row)
