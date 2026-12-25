@@ -13,7 +13,7 @@ crawl -> clean -> cluster -> quality_check -> load -> log_run
 | `cluster` | klaster topik per kata kunci (`pipeline/cluster.py`), simpan `clusters.csv` |
 | `quality_check` | `pipeline/quality.py`; data rusak = gagal langsung tanpa retry |
 | `load` | `INSERT IGNORE` ke MySQL (`pipeline/load_mysql.py`); run ulang tidak membuat duplikat |
-| `log_run` | selalu jalan (`trigger_rule="all_done"`), mencatat hasil ke tabel `pipeline_runs` |
+| `log_run` | selalu jalan (`trigger_rule="all_done"`), mencatat hasil ke tabel `pipeline_runs`; ikut gagal kalau MySQL mati |
 
 File antar-task ada di `data/airflow/<run_id>/` (tidak masuk git). XCom hanya membawa angka.
 
@@ -111,6 +111,20 @@ Run terjadwal pertama mulai pukul 07.00 WIB (00.00 UTC) dan selesai sekitar 2,7 
 
 Semua run mencatat peringatan `N dari N artikel tanpa teks`. Ini keterbatasan yang sama dengan Tahap 1: link Google News berupa pengalihan, jadi teks penuh tidak terambil. Peringatan ini memang dirancang tidak menghentikan run.
 
+## Uji kegagalan: MySQL mati (25 Des 2026)
+
+MySQL dimatikan dengan `sudo service mysql stop`, lalu DAG dijalankan manual (`manual__run4`).
+
+| Task | Hasil |
+|---|---|
+| crawl, clean, cluster, quality_check | success (tidak butuh MySQL) |
+| load | failed setelah 3 percobaan (1 + 2 retry, jeda 5 menit) |
+| log_run | jalan karena `all_done`, tapi failed setelah 3 percobaan |
+
+Error di kedua task: `Can't connect to MySQL server on 'localhost' ([Errno 111] Connection refused)`. Run berstatus `failed` dan makan waktu sekitar 27 menit, sebagian besar untuk jeda retry. Isi `articles` tidak berubah (tetap 258) dan tidak ada data setengah jadi.
+
+Keterbatasan: run ini tidak tercatat di `pipeline_runs`, karena tabel log berada di MySQL yang sama. Untuk kegagalan jenis ini, sumber catatannya adalah status run dan log task di Airflow. Setelah uji, MySQL dinyalakan lagi dengan `sudo service mysql start`.
+
 ## Troubleshooting
 
 - **`1071 Specified key was too long`.** URL Google News bisa lebih dari 680 karakter, dan kunci utf8mb4 dibatasi 3072 byte. Karena itu tabel memakai kunci `url_hash` (SHA-256 dari URL).
@@ -124,8 +138,8 @@ Semua run mencatat peringatan `N dari N artikel tanpa teks`. Ini keterbatasan ya
 
 ## Status verifikasi
 
-- Sudah terbukti di run nyata: run manual sukses, run ulang tidak membuat duplikat, dan run terjadwal pukul 07.00 WIB sukses (25 Des 2026).
-- Belum diamati: run yang gagal karena MySQL mati. Perilaku saat gagal baru dibuktikan lewat tes (`tests/test_dag.py`).
+- Sudah terbukti di run nyata: run manual sukses, run ulang tidak membuat duplikat, run terjadwal pukul 07.00 WIB sukses, dan run gagal saat MySQL mati ditangani dengan retry lalu status `failed` (semua 25 Des 2026).
+- Pencatatan kegagalan cek kualitas ke `pipeline_runs` baru dibuktikan lewat tes (`tests/test_dag.py`), belum lewat run nyata.
 
 ## Tes
 

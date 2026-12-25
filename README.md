@@ -46,7 +46,7 @@ crawl -> clean -> cluster -> quality_check -> load (MySQL) -> log_run
 
 - `quality_check` (`pipeline/quality.py`) menghentikan run kalau data rusak.
 - `load` (`pipeline/load_mysql.py`) memakai `INSERT IGNORE`, jadi run ulang tidak membuat duplikat.
-- `log_run` mencatat setiap run, termasuk yang gagal, ke tabel `pipeline_runs`.
+- `log_run` mencatat setiap run ke tabel `pipeline_runs`, termasuk yang gagal di tahap lain. Pengecualian: kalau MySQL sendiri mati, catatan ini ikut gagal, dan kegagalannya hanya terlihat di status run dan log task Airflow (sudah diuji 25 Des 2026).
 
 Run nyata 25 Des 2026:
 - Run pertama memuat 252 artikel (284 diambil, 252 lolos pembersihan).

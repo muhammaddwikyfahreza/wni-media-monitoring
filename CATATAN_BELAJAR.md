@@ -126,7 +126,7 @@ Pipeline berita dibungkus DAG Airflow `wni_news_daily` yang jalan tiap hari puku
    `retries=2` dengan jeda 5 menit untuk gangguan sementara, misalnya jaringan putus atau MySQL sempat mati. Data rusak (url kosong, tanggal di luar rentang) tidak membaik kalau diulang, jadi `quality_check` memakai `AirflowFailException` untuk gagal langsung tanpa retry.
 
 5. **Kenapa `log_run` memakai `trigger_rule="all_done"`?**
-   Supaya tetap jalan walaupun task sebelumnya gagal. Run yang gagal ikut tercatat di `pipeline_runs` dengan status `failed`, dan kalau penyebabnya cek kualitas, pesan error-nya ikut disimpan. Inilah bagian monitoring-nya: riwayat semua run bisa dicek dengan satu query. Catatan jujur: perilaku ini dibuktikan lewat tes, belum lewat run gagal yang nyata; dua run nyata sejauh ini sukses.
+   Supaya tetap jalan walaupun task sebelumnya gagal. Run yang gagal ikut tercatat di `pipeline_runs` dengan status `failed`, dan kalau penyebabnya cek kualitas, pesan error-nya ikut disimpan. Inilah bagian monitoring-nya: riwayat semua run bisa dicek dengan satu query. Catatan jujur: pencatatan kegagalan cek kualitas baru dibuktikan lewat tes. Uji nyata dengan MySQL dimatikan (25 Des 2026) menunjukkan batasnya: `log_run` tetap jalan, tapi ikut gagal karena tabel `pipeline_runs` ada di MySQL yang sama. Kegagalan seperti itu hanya tercatat di status run dan log task Airflow.
 
 6. **Kenapa data antar-task lewat file, bukan XCom?**
    XCom disimpan di database metadata Airflow dan dimaksudkan untuk data kecil. DataFrame ratusan artikel ditulis ke CSV per run (`data/airflow/<run_id>/`), dan XCom hanya membawa angka seperti jumlah artikel dan lokasi folder.
