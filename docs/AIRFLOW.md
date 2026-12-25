@@ -101,12 +101,15 @@ SELECT run_id, status, crawled, after_clean, inserted, warnings FROM pipeline_ru
 |---|---|---|---|---|
 | `manual__run2` | success | 284 | 252 | 252 |
 | `manual__run3` (run ulang) | success | 284 | 252 | 1 |
+| `scheduled__2026-12-25T00:00:00+00:00` (terjadwal 07.00 WIB) | success | 286 | 253 | 5 |
 
 Run ulang hanya menambah 1 artikel, yaitu berita yang baru muncul. Setelah dua run, isinya 253 artikel dan 327 baris klaster.
 
+Run terjadwal pertama mulai pukul 07.00 WIB (00.00 UTC) dan selesai sekitar 2,7 menit kemudian. Run ini menambah 5 artikel baru, jadi total menjadi 258 artikel dan 332 baris klaster.
+
 `run1` adalah run percobaan saat skema masih salah (lihat troubleshooting) dan datanya sudah direset.
 
-Kedua run mencatat peringatan `252 dari 252 artikel tanpa teks`. Ini keterbatasan yang sama dengan Tahap 1: link Google News berupa pengalihan, jadi teks penuh tidak terambil. Peringatan ini memang dirancang tidak menghentikan run.
+Semua run mencatat peringatan `N dari N artikel tanpa teks`. Ini keterbatasan yang sama dengan Tahap 1: link Google News berupa pengalihan, jadi teks penuh tidak terambil. Peringatan ini memang dirancang tidak menghentikan run.
 
 ## Troubleshooting
 
@@ -121,8 +124,8 @@ Kedua run mencatat peringatan `252 dari 252 artikel tanpa teks`. Ini keterbatasa
 
 ## Status verifikasi
 
-- Sudah terbukti di run nyata: run manual sukses, dan run ulang tidak membuat duplikat.
-- Belum diamati: run terjadwal pukul 07.00, dan run yang gagal karena MySQL mati. Perilaku saat gagal baru dibuktikan lewat tes (`tests/test_dag.py`).
+- Sudah terbukti di run nyata: run manual sukses, run ulang tidak membuat duplikat, dan run terjadwal pukul 07.00 WIB sukses (25 Des 2026).
+- Belum diamati: run yang gagal karena MySQL mati. Perilaku saat gagal baru dibuktikan lewat tes (`tests/test_dag.py`).
 
 ## Tes
 

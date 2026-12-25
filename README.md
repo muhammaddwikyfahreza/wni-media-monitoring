@@ -38,7 +38,7 @@ pytest
 
 ## Tahap 2: pipeline harian (Airflow + MySQL)
 
-Bagian berita dijadwalkan jalan tiap hari pukul 07.00 WIB oleh DAG Airflow `dags/wni_news_daily.py`, di Ubuntu WSL. Sejauh ini baru dijalankan lewat trigger manual; run terjadwal pertama belum diamati:
+Bagian berita dijadwalkan jalan tiap hari pukul 07.00 WIB oleh DAG Airflow `dags/wni_news_daily.py`, di Ubuntu WSL. Run terjadwal pertama sudah jalan sukses pada 25 Des 2026 pukul 07.00 WIB:
 
 ```
 crawl -> clean -> cluster -> quality_check -> load (MySQL) -> log_run
@@ -51,6 +51,7 @@ crawl -> clean -> cluster -> quality_check -> load (MySQL) -> log_run
 Run nyata 25 Des 2026:
 - Run pertama memuat 252 artikel (284 diambil, 252 lolos pembersihan).
 - Run ulang di hari yang sama hanya menambah 1 artikel baru.
+- Run terjadwal pukul 07.00 WIB menambah 5 artikel baru (286 diambil, 253 lolos pembersihan).
 
 Panduan setup ada di `docs/AIRFLOW.md`.
 
